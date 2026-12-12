@@ -1,25 +1,1517 @@
-<!DOCTYPE html>
-<html>
-  <head>
-    <script src="https://aframe.io/releases/1.2.0/aframe.min.js"></script>
-    <script src="https://cdn.rawgit.com/jeromeetienne/ar.js/2.1.1/aframe/build/aframe-ar.min.js"></script>
-    <script src="https://unpkg.com/aframe-environment-component/dist/aframe-environment-component.min.js"></script>
-  </head>
-  <body style="margin: 0px; overflow: hidden;">
-    <a-scene
-      embedded
-      arjs="trackingMethod: gps; sourceType: webcam; debugUIEnabled: false;"
-    >
-      <!-- نموذج ثلاثي الأبعاد يظهر عند الوصول إلى الموقع -->
-      <a-entity
-        gps-entity-place="latitude: 30.826588; longitude: 27.639844;"
-        gltf-model="https://doahmed123.github.io/my-frist-project/model.gltf"
-        scale="1 1 1"
-        animation-mixer
-      ></a-entity>
 
-      <!-- إعدادات البيئة -->
-      <a-light type="ambient" intensity="1"></a-light>
-    </a-scene>
-  </body>
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
+<title>بيئة التعلم بالواقع المعزز</title>
+
+<script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+<script src="https://raw.githack.com/AR-js-org/AR.js/3.4.7/three.js/build/ar-threex-location-only.js"></script>
+<script src="https://raw.githack.com/AR-js-org/AR.js/3.4.7/aframe/build/aframe-ar.js"></script>
+
+<style>
+* {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+
+body {
+    margin: 0;
+    font-family: Tahoma, Arial, sans-serif;
+    background: #101827;
+    color: white;
+    overflow: hidden;
+}
+
+button {
+    border: none;
+    border-radius: 10px;
+    padding: 11px 10px;
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+button:disabled {
+    opacity: .4;
+    cursor: not-allowed;
+}
+
+/* الصفحة الأولى */
+
+#startScreen {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    background: linear-gradient(145deg,#101827,#1d3557);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    overflow-y: auto;
+}
+
+.start-card {
+    width: 100%;
+    max-width: 520px;
+    padding: 22px;
+    border-radius: 20px;
+    background: rgba(255,255,255,.09);
+    border: 1px solid rgba(255,255,255,.18);
+}
+
+.start-card h2 {
+    color: #f4c95d;
+    text-align: center;
+    margin-top: 0;
+    font-size: 21px;
+}
+
+.start-card h3 {
+    color: #f4c95d;
+    font-size: 15px;
+    margin-bottom: 8px;
+}
+
+.start-card p,
+.start-card li {
+    line-height: 1.9;
+    color: #e5eaf2;
+    font-size: 13px;
+}
+
+.start-card ol {
+    padding-right: 22px;
+}
+
+.primary {
+    background: #e9b949;
+    color: #172033;
+    width: 100%;
+    margin-top: 12px;
+    padding: 14px;
+}
+
+/* واجهة الواقع المعزز */
+
+#app {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: #000;
+}
+
+#topBar {
+    position: absolute;
+    z-index: 20;
+    top: 0;
+    right: 0;
+    left: 0;
+    padding: 10px;
+    background: rgba(12,23,39,.82);
+    text-align: center;
+}
+
+#topBar h3 {
+    margin: 0 0 6px;
+    font-size: 16px;
+    color: #f4c95d;
+}
+
+#gpsStatus,
+#cameraStatus {
+    font-size: 11px;
+    line-height: 1.8;
+}
+
+#cameraStatus {
+    color: #a9d6ff;
+}
+
+#arScene {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+}
+
+a-scene {
+    width: 100%;
+    height: 100%;
+}
+
+#gestureLayer {
+    position: absolute;
+    z-index: 10;
+    inset: 65px 0 0;
+    touch-action: none;
+    background: transparent;
+}
+
+#loadingMessage {
+    position: absolute;
+    z-index: 30;
+    top: 45%;
+    right: 15px;
+    left: 15px;
+    text-align: center;
+    color: white;
+    background: rgba(0,0,0,.75);
+    padding: 15px;
+    border-radius: 12px;
+    pointer-events: none;
+}
+
+.hidden {
+    display: none !important;
+}
+
+/* لوحة التحكم */
+
+#bottomPanel {
+    position: absolute;
+    z-index: 20;
+    right: 8px;
+    left: 8px;
+    bottom: 8px;
+    padding: 11px;
+    border-radius: 15px;
+    background: rgba(12,23,39,.93);
+    border: 1px solid rgba(255,255,255,.15);
+    max-height: 45vh;
+    overflow-y: auto;
+}
+
+#modelTitle {
+    color: #f4c95d;
+    font-size: 15px;
+    font-weight: bold;
+    margin-bottom: 6px;
+}
+
+#modelInfo {
+    font-size: 12px;
+    line-height: 1.8;
+    color: #e5eaf2;
+}
+
+#modelList {
+    display: grid;
+    grid-template-columns: repeat(2,1fr);
+    gap: 6px;
+    margin-top: 9px;
+}
+
+.model-choice {
+    background: #344966;
+    color: white;
+    font-size: 11px;
+    padding: 10px 5px;
+}
+
+.model-choice.active {
+    background: #e9b949;
+    color: #172033;
+}
+
+.controls {
+    display: grid;
+    grid-template-columns: repeat(4,1fr);
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.controls button {
+    background: #263b59;
+    color: white;
+    padding: 10px 3px;
+    font-size: 11px;
+}
+
+.controls button:active,
+.model-choice:active {
+    background: #e9b949;
+    color: #172033;
+}
+
+#activityButton {
+    background: #e9b949;
+    color: #172033;
+    grid-column: span 2;
+}
+
+#feedback {
+    font-size: 11px;
+    color: #f4c95d;
+    line-height: 1.7;
+    margin-top: 8px;
+}
+
+#retryGPS {
+    margin-top: 8px;
+    background: #385579;
+    color: white;
+    width: 100%;
+    display: none;
+}
+
+/* نافذة النشاط التعليمي */
+
+#activityModal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    background: rgba(0,0,0,.78);
+    align-items: center;
+    justify-content: center;
+    padding: 15px;
+}
+
+.activity-card {
+    width: 100%;
+    max-width: 480px;
+    max-height: 90vh;
+    overflow-y: auto;
+    background: #17263c;
+    border: 1px solid rgba(255,255,255,.2);
+    border-radius: 18px;
+    padding: 19px;
+}
+
+.activity-card h2 {
+    color: #f4c95d;
+    font-size: 18px;
+    margin: 0 0 8px;
+}
+
+#activityModelName {
+    color: #a9d6ff;
+    font-size: 13px;
+    margin-bottom: 12px;
+}
+
+#questionText {
+    font-size: 15px;
+    line-height: 1.9;
+    margin: 12px 0;
+}
+
+#answerOptions {
+    display: grid;
+    gap: 8px;
+}
+
+.answer-option {
+    width: 100%;
+    text-align: right;
+    background: #344966;
+    color: white;
+    padding: 12px;
+    border: 1px solid transparent;
+    line-height: 1.6;
+}
+
+.answer-option:disabled {
+    opacity: 1;
+}
+
+.answer-option.correct {
+    background: #245b43;
+    border-color: #65d69c;
+}
+
+.answer-option.wrong {
+    background: #713b42;
+    border-color: #ff9b9b;
+}
+
+#answerFeedback {
+    display: none;
+    margin-top: 12px;
+    padding: 12px;
+    border-radius: 10px;
+    font-size: 13px;
+    line-height: 1.8;
+    background: rgba(255,255,255,.08);
+}
+
+#closeActivity {
+    background: #e9b949;
+    color: #172033;
+    width: 100%;
+    margin-top: 13px;
+}
+
+#activityHint {
+    font-size: 11px;
+    color: #c9d6e7;
+    line-height: 1.7;
+    margin-top: 10px;
+}
+</style>
+</head>
+
+<body>
+
+<!-- الصفحة الأولى: التعليمات -->
+
+<div id="startScreen">
+    <div class="start-card">
+
+        <h2>بيئة التعلم بالواقع المعزز</h2>
+
+        <p>
+            مرحبًا بك في بيئة التعلم الخاصة بمقرر المتاحف والمعارض.
+            تتيح لك البيئة استكشاف مجموعة من المجسمات ثلاثية الأبعاد
+            والتفاعل معها وتنفيذ الأنشطة التعليمية المرتبطة بها.
+        </p>
+
+        <h3>إرشادات استخدام البيئة</h3>
+
+        <ol>
+            <li>اضغط على زر بدء التجربة، واسمح للمتصفح باستخدام الكاميرا والموقع الجغرافي.</li>
+            <li>وجّه كاميرا الهاتف نحو المنطقة التي تظهر بها المجسمات.</li>
+            <li>اضغط على المجسم الذي تريد استكشافه، أو اختر اسمه من قائمة المجسمات.</li>
+            <li>اسحب بإصبع واحد أفقيًا أو رأسيًا لتدوير المجسم ومشاهدة جوانبه وزواياه المختلفة.</li>
+            <li>استخدم إصبعين لتكبير المجسم أو تصغيره.</li>
+            <li>يمكنك استخدام أزرار التدوير والتكبير والتصغير وإعادة الضبط.</li>
+            <li>بعد اختيار المجسم، اضغط على زر «النشاط التعليمي» للإجابة عن السؤال المرتبط به.</li>
+            <li>اقرأ التغذية الراجعة بعد الإجابة، ثم أغلق نافذة النشاط لمواصلة الاستكشاف.</li>
+        </ol>
+
+        <h3>تنبيه قبل البدء</h3>
+
+        <p>
+            يُرجى تفعيل خدمة الموقع الجغرافي GPS والاتصال بالإنترنت.
+            يُفضّل إجراء التجربة في مكان يسمح باستقبال إشارة الموقع بصورة جيدة.
+        </p>
+
+        <button class="primary" id="startButton">
+            بدء التجربة وعرض المجسمات
+        </button>
+
+        <p id="startMessage"></p>
+    </div>
+</div>
+
+<!-- واجهة الواقع المعزز -->
+
+<div id="app">
+
+    <div id="topBar">
+        <h3>الواقع المعزز - استكشاف المجسمات</h3>
+        <div id="gpsStatus">حالة GPS: في انتظار بدء الاختبار</div>
+        <div id="cameraStatus">الكاميرا: يتم تهيئتها...</div>
+    </div>
+
+    <div id="arScene"></div>
+
+    <div id="loadingMessage">
+        في انتظار الحصول على إحداثيات GPS...
+    </div>
+
+    <div id="gestureLayer"></div>
+
+    <div id="bottomPanel">
+
+        <div id="modelTitle">لم يتم اختيار مجسم</div>
+
+        <div id="modelInfo">
+            بعد ظهور المجسمات، اضغط على أحدها لعرض معلوماته التعليمية.
+        </div>
+
+        <div id="modelList">
+            <button class="model-choice" data-index="0">الأصول المصرية</button>
+            <button class="model-choice" data-index="1">مجمع أهرامات الجيزة</button>
+            <button class="model-choice" data-index="2">كليوباترا</button>
+            <button class="model-choice" data-index="3">العمود المصري</button>
+        </div>
+
+        <div class="controls">
+            <button id="rotateLeft">↶ يسار</button>
+            <button id="rotateRight">يمين ↷</button>
+            <button id="rotateUp">أعلى ↑</button>
+            <button id="rotateDown">أسفل ↓</button>
+        </div>
+
+        <div class="controls">
+            <button id="zoomIn">تكبير +</button>
+            <button id="zoomOut">تصغير −</button>
+            <button id="resetModel">إعادة الضبط</button>
+            <button id="showInfo">عرض المعلومات</button>
+        </div>
+
+        <div class="controls">
+            <button id="activityButton" disabled>النشاط التعليمي</button>
+            <button id="refreshGPS">تحديث الموقع</button>
+            <button id="closeAR">إنهاء</button>
+        </div>
+
+        <div id="feedback">
+            إرشادات التفاعل: اختر مجسمًا أولًا، ثم ابدأ استكشافه وتنفيذ النشاط التعليمي.
+        </div>
+
+        <button id="retryGPS">إعادة محاولة تحديد الموقع</button>
+
+    </div>
+</div>
+
+<!-- نافذة النشاط التعليمي -->
+
+<div id="activityModal">
+    <div class="activity-card">
+
+        <h2>النشاط التعليمي</h2>
+
+        <div id="activityModelName"></div>
+
+        <div id="questionText"></div>
+
+        <div id="answerOptions"></div>
+
+        <div id="answerFeedback"></div>
+
+        <div id="activityHint">
+            اقرأ السؤال جيدًا، ثم اختر الإجابة المناسبة. ستظهر لك تغذية راجعة بعد الإجابة.
+        </div>
+
+        <button id="closeActivity">العودة إلى استكشاف المجسم</button>
+
+    </div>
+</div>
+
+<script>
+
+/* ==========================================
+   بيانات المجسمات والأنشطة التعليمية
+========================================== */
+
+const models = [
+
+    {
+        name: "الأصول المصرية",
+
+        url: "https://raw.githubusercontent.com/doahmed123/my-project1/main/lowpoly_egiptian_assets_gameready.glb",
+
+        description:
+            "مجموعة من الأصول والعناصر المصرية ثلاثية الأبعاد. استكشف التكوين العام للمجسمات ولاحظ اختلاف الأشكال والأحجام والعلاقات المكانية بينها.",
+
+        activity: {
+            question:
+                "عند استكشاف مجموعة من العناصر المصرية ثلاثية الأبعاد، ما الإجراء الذي يساعدك على إدراك العلاقات المكانية بين عناصرها؟",
+
+            options: [
+                "ملاحظة مواقع العناصر وأحجامها بالنسبة إلى بعضها",
+                "التركيز على اسم الملف فقط",
+                "تجاهل اختلاف أحجام العناصر",
+                "النظر إلى الشاشة دون استكشاف المجسم"
+            ],
+
+            correct: 0,
+
+            explanation:
+                "إجابة صحيحة. ملاحظة مواقع العناصر وأحجامها وعلاقاتها بعضها ببعض تساعد على تنمية مهارة إدراك العلاقات المكانية والتمييز البصري بين العناصر."
+        }
+    },
+
+    {
+        name: "مجمع أهرامات الجيزة",
+
+        url: "https://raw.githubusercontent.com/doahmed123/my-project1/main/giza_pyramid_complex_from_civilization_vi.glb",
+
+        description:
+            "مجسم لمجمع أهرامات الجيزة، يتيح استكشاف التكوين المكاني للمجمع والعلاقات المكانية بين عناصره من اتجاهات مشاهدة مختلفة.",
+
+        activity: {
+            question:
+                "عند مشاهدة مجمع أهرامات الجيزة، ما المهارة التي تساعدك على فهم مواضع الأهرامات بالنسبة إلى بعضها؟",
+
+            options: [
+                "إدراك العلاقات المكانية وتحديد المواقع النسبية",
+                "حفظ أسماء الأهرامات دون ملاحظة مواقعها",
+                "تغيير مستوى صوت الهاتف",
+                "التركيز على لون خلفية الكاميرا"
+            ],
+
+            correct: 0,
+
+            explanation:
+                "إجابة صحيحة. إدراك المواقع النسبية والعلاقات المكانية يساعد على فهم تنظيم عناصر المجمع ومواقعها بالنسبة إلى بعضها."
+        }
+    },
+
+    {
+        name: "كليوباترا",
+
+        url: "https://raw.githubusercontent.com/doahmed123/my-project1/main/cleopatra_-_egyptian_queen.glb",
+
+        description:
+            "مجسم ثلاثي الأبعاد لكليوباترا، يتيح ملاحظة الخصائص الشكلية والتفاصيل من زوايا واتجاهات مشاهدة مختلفة.",
+
+        activity: {
+            question:
+                "ما الإجراء الأفضل لملاحظة تفاصيل مجسم كليوباترا من جوانبه المختلفة؟",
+
+            options: [
+                "تدوير المجسم ومشاهدته من اتجاهات متعددة",
+                "إغلاق الكاميرا",
+                "تصغير شاشة الهاتف",
+                "الاكتفاء بقراءة اسم المجسم"
+            ],
+
+            correct: 0,
+
+            explanation:
+                "إجابة صحيحة. تدوير المجسم ومشاهدته من اتجاهات متعددة يساعد على إدراك خصائصه الشكلية وتكوين تصور بصري أكثر شمولًا عنه."
+        }
+    },
+
+    {
+        name: "العمود المصري المزخرف",
+
+        url: "https://raw.githubusercontent.com/doahmed123/my-project1/main/egyptian_column_with_painting.glb",
+
+        description:
+            "مجسم لعمود مصري مزخرف، يتيح استكشاف الشكل العام للعمود وتفاصيله وعناصره البصرية من زوايا مختلفة.",
+
+        activity: {
+            question:
+                "عند استكشاف العمود المصري المزخرف، ما الإجراء الذي يساعدك على ملاحظة تفاصيله المحيطة به؟",
+
+            options: [
+                "تدوير المجسم وملاحظة تفاصيله من جوانب متعددة",
+                "النظر إلى واجهة واحدة فقط",
+                "تجاهل الأجزاء والتفاصيل",
+                "الاعتماد على اسم المجسم دون مشاهدته"
+            ],
+
+            correct: 0,
+
+            explanation:
+                "إجابة صحيحة. مشاهدة العمود من جوانب متعددة تساعد على إدراك التفاصيل والعلاقات بين أجزائه، وتنمية مهارة التصور البصري للمجسم ثلاثي الأبعاد."
+        }
+    }
+
+];
+
+/* ==========================================
+   متغيرات التشغيل
+========================================== */
+
+let scene = null;
+let camera = null;
+let selectedIndex = -1;
+let gpsWatchId = null;
+let firstGPSFix = false;
+let gpsBase = null;
+
+let activePointers = new Map();
+let lastPinchDistance = 0;
+let pointerStartPosition = null;
+let pointerMoved = false;
+
+const gpsStatus = document.getElementById("gpsStatus");
+const cameraStatus = document.getElementById("cameraStatus");
+const loadingMessage = document.getElementById("loadingMessage");
+const retryGPS = document.getElementById("retryGPS");
+const activityButton = document.getElementById("activityButton");
+
+/* ==========================================
+   حساب الإحداثيات حول الموقع الأساسي
+========================================== */
+
+function offsetCoordinates(
+    latitude,
+    longitude,
+    northMeters,
+    eastMeters
+) {
+
+    const earthRadius = 6378137;
+
+    const newLatitude =
+        latitude + (northMeters / earthRadius) * (180 / Math.PI);
+
+    const newLongitude =
+        longitude +
+        (eastMeters /
+        (earthRadius * Math.cos(latitude * Math.PI / 180))) *
+        (180 / Math.PI);
+
+    return {
+        latitude: newLatitude,
+        longitude: newLongitude
+    };
+}
+
+/* ==========================================
+   رسائل GPS
+========================================== */
+
+function setGPSMessage(message, color) {
+
+    gpsStatus.textContent = "حالة GPS: " + message;
+    gpsStatus.style.color = color || "#ffffff";
+}
+
+function gpsError(error) {
+
+    let message = "";
+
+    if (error.code === 1) {
+        message = "تم رفض إذن الموقع. فعّل إذن الموقع للمتصفح.";
+    } else if (error.code === 2) {
+        message = "تعذر تحديد الموقع. تحقق من GPS وإعدادات الهاتف.";
+    } else if (error.code === 3) {
+        message = "انتهت مهلة تحديد الموقع. أعد المحاولة.";
+    } else {
+        message = "حدث خطأ أثناء تحديد الموقع.";
+    }
+
+    setGPSMessage(message, "#ff9b9b");
+
+    loadingMessage.textContent = message;
+    retryGPS.style.display = "block";
+}
+
+/* ==========================================
+   بدء GPS
+========================================== */
+
+function startGPS() {
+
+    if (!navigator.geolocation) {
+
+        setGPSMessage(
+            "المتصفح لا يدعم تحديد الموقع.",
+            "#ff9b9b"
+        );
+
+        loadingMessage.textContent = "المتصفح لا يدعم GPS.";
+        retryGPS.style.display = "block";
+        return;
+    }
+
+    setGPSMessage(
+        "جارٍ البحث عن إشارة الموقع...",
+        "#f4c95d"
+    );
+
+    loadingMessage.textContent =
+        "في انتظار قراءة GPS. قد يستغرق ذلك بعض الوقت.";
+
+    retryGPS.style.display = "none";
+
+    if (gpsWatchId !== null) {
+        navigator.geolocation.clearWatch(gpsWatchId);
+    }
+
+    gpsWatchId = navigator.geolocation.watchPosition(
+
+        function(position) {
+
+            const latitude = position.coords.latitude;
+            const longitude = position.coords.longitude;
+            const accuracy = position.coords.accuracy;
+
+            setGPSMessage(
+                "تم تحديد الموقع | الدقة التقريبية: " +
+                Math.round(accuracy) + " متر",
+                "#8ff0ad"
+            );
+
+            if (!firstGPSFix) {
+
+                firstGPSFix = true;
+
+                gpsBase = {
+                    latitude: latitude,
+                    longitude: longitude
+                };
+
+                createARModels();
+
+                loadingMessage.classList.add("hidden");
+
+                document.getElementById("feedback").textContent =
+                    "تم تحديد الموقع وإنشاء المجسمات. اختر مجسمًا لبدء الاستكشاف.";
+            }
+        },
+
+        function(error) {
+            gpsError(error);
+        },
+
+        {
+            enableHighAccuracy: true,
+            maximumAge: 0,
+            timeout: 30000
+        }
+    );
+}
+
+/* ==========================================
+   إنشاء مشهد الواقع المعزز
+========================================== */
+
+function createScene() {
+
+    const sceneContainer = document.getElementById("arScene");
+
+    sceneContainer.innerHTML = `
+        <a-scene
+            id="mainScene"
+            embedded
+            vr-mode-ui="enabled: false"
+            renderer="logarithmicDepthBuffer: true; antialias: true"
+            arjs="sourceType: webcam; videoTexture: true; debugUIEnabled: false;">
+
+            <a-camera
+                id="arCamera"
+                gps-new-camera="gpsMinDistance: 1; positionMinAccuracy: 1000"
+                arjs-device-orientation-controls="smoothingFactor: 0.1">
+            </a-camera>
+
+        </a-scene>
+    `;
+
+    scene = document.getElementById("mainScene");
+    camera = document.getElementById("arCamera");
+
+    scene.addEventListener("loaded", function() {
+        cameraStatus.textContent = "الكاميرا: تم تهيئة المشهد";
+        cameraStatus.style.color = "#8ff0ad";
+    });
+
+    scene.addEventListener("camera-init", function() {
+        cameraStatus.textContent = "الكاميرا: تعمل";
+        cameraStatus.style.color = "#8ff0ad";
+    });
+
+    scene.addEventListener("camera-error", function() {
+        cameraStatus.textContent = "الكاميرا: حدث خطأ في التشغيل";
+        cameraStatus.style.color = "#ff9b9b";
+    });
+
+    scene.addEventListener(
+        "gps-camera-update-position",
+        function(event) {
+            console.log("AR.js GPS:", event.detail.position);
+        }
+    );
+}
+
+/* ==========================================
+   إنشاء المجسمات بعد نجاح GPS
+========================================== */
+
+function createARModels() {
+
+    if (!scene || !gpsBase) return;
+
+    if (document.querySelector("#model0")) return;
+
+    /*
+       توزيع مؤقت حول الموقع الأساسي:
+       الأول: نقطة البداية.
+       الثاني: 12 متر شرقًا.
+       الثالث: 12 متر شمالًا.
+       الرابع: 12 متر غربًا.
+
+       يمكن استبدال هذه القيم بإحداثيات القاعات الفعلية.
+    */
+
+    const placements = [
+        { north: 0, east: 0 },
+        { north: 0, east: 12 },
+        { north: 12, east: 0 },
+        { north: 0, east: -12 }
+    ];
+
+    models.forEach(function(model, index) {
+
+        const location = offsetCoordinates(
+            gpsBase.latitude,
+            gpsBase.longitude,
+            placements[index].north,
+            placements[index].east
+        );
+
+        const wrapper = document.createElement("a-entity");
+
+        wrapper.setAttribute("id", "model" + index);
+        wrapper.setAttribute("data-model-index", index);
+
+        wrapper.setAttribute(
+            "gps-new-entity-place",
+            {
+                latitude: location.latitude,
+                longitude: location.longitude
+            }
+        );
+
+        wrapper.setAttribute("rotation", "0 0 0");
+        wrapper.setAttribute("scale", "1 1 1");
+
+        const modelEntity = document.createElement("a-entity");
+
+        modelEntity.setAttribute("class", "ar-model");
+        modelEntity.setAttribute("data-model-index", index);
+        modelEntity.setAttribute("gltf-model", model.url);
+
+        modelEntity.setAttribute("scale", "1 1 1");
+
+        modelEntity.addEventListener("model-loaded", function() {
+
+            console.log("تم تحميل المجسم:", model.name);
+
+            normalizeModel(modelEntity);
+
+            document.getElementById("feedback").textContent =
+                "تم تحميل " + model.name + " بنجاح.";
+        });
+
+        modelEntity.addEventListener("model-error", function(event) {
+
+            console.error("خطأ تحميل المجسم:", model.name, event);
+
+            document.getElementById("feedback").textContent =
+                "تعذر تحميل " + model.name +
+                ". تحقق من رابط ملف GLB والاتصال بالإنترنت.";
+        });
+
+        wrapper.appendChild(modelEntity);
+        scene.appendChild(wrapper);
+    });
+
+    console.log("تم إنشاء المجسمات الأربعة حول:", gpsBase);
+}
+
+/* ==========================================
+   ضبط حجم المجسم وحفظ حجمه الأصلي
+========================================== */
+
+function normalizeModel(modelEntity) {
+
+    const object = modelEntity.getObject3D("mesh");
+
+    if (!object) return;
+
+    const box = new THREE.Box3().setFromObject(object);
+    const size = new THREE.Vector3();
+
+    box.getSize(size);
+
+    const maxDimension = Math.max(size.x, size.y, size.z);
+
+    if (!maxDimension || !isFinite(maxDimension)) return;
+
+    const targetSize = 2.5;
+    const factor = targetSize / maxDimension;
+
+    modelEntity.object3D.scale.set(
+        factor,
+        factor,
+        factor
+    );
+
+    modelEntity.dataset.baseScale = String(factor);
+}
+
+/* ==========================================
+   اختيار المجسم
+========================================== */
+
+function selectModel(index) {
+
+    if (index < 0 || index >= models.length) return;
+
+    const wrapper = document.getElementById("model" + index);
+
+    if (!wrapper) {
+
+        document.getElementById("feedback").textContent =
+            "المجسم لم يتم إنشاؤه بعد. انتظر تحديد الموقع.";
+
+        return;
+    }
+
+    selectedIndex = index;
+
+    document.getElementById("modelTitle").textContent =
+        models[index].name;
+
+    document.getElementById("modelInfo").textContent =
+        models[index].description;
+
+    document.getElementById("feedback").textContent =
+        "تم اختيار " + models[index].name +
+        ". يمكنك تدوير المجسم واستكشافه ثم تنفيذ النشاط التعليمي.";
+
+    activityButton.disabled = false;
+
+    document.querySelectorAll(".model-choice").forEach(function(button) {
+
+        button.classList.toggle(
+            "active",
+            Number(button.dataset.index) === index
+        );
+    });
+}
+
+/* ==========================================
+   الوصول إلى المجسم الداخلي المختار
+========================================== */
+
+function getSelectedModel() {
+
+    if (selectedIndex < 0) return null;
+
+    const wrapper = document.getElementById("model" + selectedIndex);
+
+    if (!wrapper) return null;
+
+    return wrapper.querySelector(".ar-model");
+}
+
+/* ==========================================
+   تدوير المجسم حول المحاور
+========================================== */
+
+function rotateModel(horizontalAmount, verticalAmount) {
+
+    const modelEntity = getSelectedModel();
+
+    if (!modelEntity) return;
+
+    const rotation = modelEntity.object3D.rotation;
+
+    rotation.order = "YXZ";
+
+    rotation.x += THREE.MathUtils.degToRad(verticalAmount);
+    rotation.y += THREE.MathUtils.degToRad(horizontalAmount);
+}
+
+/* ==========================================
+   التكبير والتصغير
+========================================== */
+
+function scaleModel(factor) {
+
+    const modelEntity = getSelectedModel();
+
+    if (!modelEntity) return;
+
+    const baseScale = Number(modelEntity.dataset.baseScale) || 1;
+
+    const current = modelEntity.object3D.scale.x;
+
+    const next = Math.min(
+        baseScale * 5,
+        Math.max(baseScale * 0.2, current * factor)
+    );
+
+    modelEntity.object3D.scale.set(next, next, next);
+}
+
+/* ==========================================
+   إعادة ضبط المجسم
+========================================== */
+
+function resetModel() {
+
+    const modelEntity = getSelectedModel();
+
+    if (!modelEntity) return;
+
+    modelEntity.object3D.rotation.set(0, 0, 0);
+
+    const baseScale = Number(modelEntity.dataset.baseScale) || 1;
+
+    modelEntity.object3D.scale.set(
+        baseScale,
+        baseScale,
+        baseScale
+    );
+}
+
+/* ==========================================
+   تحديد المجسم عند الضغط عليه
+========================================== */
+
+function findModelFromTouch(clientX, clientY) {
+
+    if (!scene || !scene.camera || !scene.renderer) {
+        return false;
+    }
+
+    const canvas = scene.canvas;
+
+    if (!canvas) return false;
+
+    const rect = canvas.getBoundingClientRect();
+
+    const pointer = new THREE.Vector2(
+        ((clientX - rect.left) / rect.width) * 2 - 1,
+        -((clientY - rect.top) / rect.height) * 2 + 1
+    );
+
+    const raycaster = new THREE.Raycaster();
+
+    raycaster.setFromCamera(pointer, scene.camera);
+
+    const modelEntities = [];
+
+    document.querySelectorAll(".ar-model").forEach(function(element) {
+        if (element.object3D) {
+            modelEntities.push(element.object3D);
+        }
+    });
+
+    const hits = raycaster.intersectObjects(modelEntities, true);
+
+    if (!hits.length) return false;
+
+    let hitObject = hits[0].object;
+
+    while (hitObject) {
+
+        for (let i = 0; i < modelEntities.length; i++) {
+
+            if (hitObject === modelEntities[i]) {
+
+                const index = Number(
+                    document.querySelectorAll(".ar-model")[i]
+                    .getAttribute("data-model-index")
+                );
+
+                selectModel(index);
+
+                return true;
+            }
+        }
+
+        hitObject = hitObject.parent;
+    }
+
+    return false;
+}
+
+/* ==========================================
+   التفاعل باللمس:
+   سحب أفقي ورأسي للتدوير
+   إصبعان للتكبير والتصغير
+========================================== */
+
+const gestureLayer = document.getElementById("gestureLayer");
+
+gestureLayer.addEventListener("pointerdown", function(event) {
+
+    activePointers.set(event.pointerId, {
+        x: event.clientX,
+        y: event.clientY
+    });
+
+    gestureLayer.setPointerCapture(event.pointerId);
+
+    if (activePointers.size === 1) {
+
+        pointerStartPosition = {
+            x: event.clientX,
+            y: event.clientY
+        };
+
+        pointerMoved = false;
+    }
+
+    if (activePointers.size === 2) {
+
+        const points = Array.from(activePointers.values());
+
+        lastPinchDistance = Math.hypot(
+            points[0].x - points[1].x,
+            points[0].y - points[1].y
+        );
+    }
+});
+
+gestureLayer.addEventListener("pointermove", function(event) {
+
+    if (!activePointers.has(event.pointerId)) return;
+
+    const previous = activePointers.get(event.pointerId);
+
+    activePointers.set(event.pointerId, {
+        x: event.clientX,
+        y: event.clientY
+    });
+
+    /* السحب بإصبع واحد */
+
+    if (activePointers.size === 1) {
+
+        const dx = event.clientX - previous.x;
+        const dy = event.clientY - previous.y;
+
+        if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+
+            if (
+                pointerStartPosition &&
+                Math.hypot(
+                    event.clientX - pointerStartPosition.x,
+                    event.clientY - pointerStartPosition.y
+                ) > 8
+            ) {
+                pointerMoved = true;
+            }
+
+            if (selectedIndex !== -1) {
+                rotateModel(dx * 0.7, dy * 0.7);
+            }
+        }
+    }
+
+    /* التكبير بإصبعين */
+
+    if (activePointers.size === 2) {
+
+        const points = Array.from(activePointers.values());
+
+        const distance = Math.hypot(
+            points[0].x - points[1].x,
+            points[0].y - points[1].y
+        );
+
+        if (lastPinchDistance > 0 && selectedIndex !== -1) {
+
+            const difference = distance - lastPinchDistance;
+
+            if (Math.abs(difference) > 1) {
+                scaleModel(difference > 0 ? 1.025 : 0.975);
+            }
+        }
+
+        lastPinchDistance = distance;
+    }
+});
+
+/* ==========================================
+   إنهاء اللمس وتحديد المجسم
+========================================== */
+
+function finishPointer(event) {
+
+    if (
+        activePointers.size === 1 &&
+        !pointerMoved &&
+        pointerStartPosition
+    ) {
+
+        const distance = Math.hypot(
+            event.clientX - pointerStartPosition.x,
+            event.clientY - pointerStartPosition.y
+        );
+
+        if (distance < 12) {
+
+            const selected = findModelFromTouch(
+                event.clientX,
+                event.clientY
+            );
+
+            if (!selected) {
+
+                document.getElementById("feedback").textContent =
+                    "اضغط على أحد المجسمات الظاهرة لاختياره.";
+            }
+        }
+    }
+
+    activePointers.delete(event.pointerId);
+
+    if (activePointers.size < 2) {
+        lastPinchDistance = 0;
+    }
+
+    if (activePointers.size === 0) {
+        pointerStartPosition = null;
+        pointerMoved = false;
+    }
+}
+
+gestureLayer.addEventListener("pointerup", finishPointer);
+gestureLayer.addEventListener("pointercancel", finishPointer);
+
+/* ==========================================
+   النشاط التعليمي
+========================================== */
+
+function openActivity() {
+
+    if (selectedIndex === -1) {
+
+        document.getElementById("feedback").textContent =
+            "اختر مجسمًا أولًا قبل فتح النشاط التعليمي.";
+
+        return;
+    }
+
+    const model = models[selectedIndex];
+    const activity = model.activity;
+
+    document.getElementById("activityModelName").textContent =
+        "المجسم المختار: " + model.name;
+
+    document.getElementById("questionText").textContent =
+        activity.question;
+
+    const optionsContainer = document.getElementById("answerOptions");
+
+    optionsContainer.innerHTML = "";
+
+    const answerFeedback = document.getElementById("answerFeedback");
+
+    answerFeedback.style.display = "none";
+    answerFeedback.textContent = "";
+
+    activity.options.forEach(function(option, index) {
+
+        const button = document.createElement("button");
+
+        button.className = "answer-option";
+
+        button.textContent =
+            String.fromCharCode(65 + index) + " - " + option;
+
+        button.addEventListener("click", function() {
+            checkAnswer(index);
+        });
+
+        optionsContainer.appendChild(button);
+    });
+
+    document.getElementById("activityModal").style.display = "flex";
+}
+
+/* ==========================================
+   التحقق من الإجابة والتغذية الراجعة
+========================================== */
+
+function checkAnswer(answerIndex) {
+
+    const activity = models[selectedIndex].activity;
+
+    const buttons = document.querySelectorAll(".answer-option");
+
+    buttons.forEach(function(button, index) {
+
+        button.disabled = true;
+
+        if (index === activity.correct) {
+            button.classList.add("correct");
+        }
+
+        if (
+            index === answerIndex &&
+            answerIndex !== activity.correct
+        ) {
+            button.classList.add("wrong");
+        }
+    });
+
+    const answerFeedback = document.getElementById("answerFeedback");
+
+    answerFeedback.style.display = "block";
+
+    if (answerIndex === activity.correct) {
+
+        answerFeedback.innerHTML =
+            "<strong>إجابة صحيحة!</strong><br>" +
+            activity.explanation;
+
+        answerFeedback.style.border = "1px solid #65d69c";
+
+        document.getElementById("feedback").textContent =
+            "أحسنت! أجبت عن النشاط التعليمي إجابة صحيحة.";
+
+    } else {
+
+        answerFeedback.innerHTML =
+            "<strong>إجابة غير صحيحة.</strong><br>" +
+            "الإجابة الصحيحة هي: " +
+            activity.options[activity.correct] +
+            "<br>" +
+            activity.explanation;
+
+        answerFeedback.style.border = "1px solid #ff9b9b";
+
+        document.getElementById("feedback").textContent =
+            "راجع التغذية الراجعة وحاول الاستفادة منها.";
+    }
+}
+
+/* ==========================================
+   إغلاق النشاط
+========================================== */
+
+function closeActivity() {
+
+    document.getElementById("activityModal").style.display = "none";
+}
+
+document.getElementById("activityButton").addEventListener(
+    "click",
+    openActivity
+);
+
+document.getElementById("closeActivity").addEventListener(
+    "click",
+    closeActivity
+);
+
+/* ==========================================
+   أزرار التحكم
+========================================== */
+
+document.getElementById("rotateLeft").addEventListener(
+    "click",
+    function() {
+        rotateModel(-15, 0);
+    }
+);
+
+document.getElementById("rotateRight").addEventListener(
+    "click",
+    function() {
+        rotateModel(15, 0);
+    }
+);
+
+document.getElementById("rotateUp").addEventListener(
+    "click",
+    function() {
+        rotateModel(0, -15);
+    }
+);
+
+document.getElementById("rotateDown").addEventListener(
+    "click",
+    function() {
+        rotateModel(0, 15);
+    }
+);
+
+document.getElementById("zoomIn").addEventListener(
+    "click",
+    function() {
+        scaleModel(1.2);
+    }
+);
+
+document.getElementById("zoomOut").addEventListener(
+    "click",
+    function() {
+        scaleModel(0.8);
+    }
+);
+
+document.getElementById("resetModel").addEventListener(
+    "click",
+    resetModel
+);
+
+document.getElementById("showInfo").addEventListener(
+    "click",
+    function() {
+
+        if (selectedIndex === -1) {
+
+            document.getElementById("feedback").textContent =
+                "اختر مجسمًا أولًا لعرض معلوماته.";
+
+            return;
+        }
+
+        document.getElementById("modelInfo").textContent =
+            models[selectedIndex].description;
+    }
+);
+
+/* ==========================================
+   اختيار المجسم من القائمة
+========================================== */
+
+document.querySelectorAll(".model-choice").forEach(function(button) {
+
+    button.addEventListener("click", function() {
+        selectModel(Number(button.dataset.index));
+    });
+});
+
+/* ==========================================
+   بدء التجربة
+========================================== */
+
+document.getElementById("startButton").addEventListener(
+    "click",
+    function() {
+
+        document.getElementById("startScreen").style.display = "none";
+        document.getElementById("app").style.display = "block";
+
+        createScene();
+        startGPS();
+    }
+);
+
+/* ==========================================
+   تحديث الموقع
+========================================== */
+
+document.getElementById("refreshGPS").addEventListener(
+    "click",
+    startGPS
+);
+
+retryGPS.addEventListener("click", startGPS);
+
+/* ==========================================
+   إنهاء التجربة
+========================================== */
+
+document.getElementById("closeAR").addEventListener(
+    "click",
+    function() {
+
+        if (gpsWatchId !== null) {
+            navigator.geolocation.clearWatch(gpsWatchId);
+            gpsWatchId = null;
+        }
+
+        location.reload();
+    }
+);
+
+/* ==========================================
+   حالة الاتصال بالإنترنت
+========================================== */
+
+window.addEventListener("online", function() {
+
+    document.getElementById("feedback").textContent =
+        "تم استعادة الاتصال بالإنترنت.";
+});
+
+window.addEventListener("offline", function() {
+
+    document.getElementById("feedback").textContent =
+        "لا يوجد اتصال بالإنترنت. قد يتعذر تحميل ملفات GLB.";
+});
+
+</script>
+
+</body>
 </html>
